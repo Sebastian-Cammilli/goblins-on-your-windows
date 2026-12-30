@@ -26,7 +26,7 @@ try {
 
 New-Item -ItemType Directory release -Force | Out-Null
 $zip = "release\DesktopGoblinColony-$version-win-x64.zip"
-Compress-Archive dist\DesktopGoblinColony.exe, README.md, CHANGELOG.md $zip -Force
+Compress-Archive dist\DesktopGoblinColony.exe, README.md, CHANGELOG.md, LICENSE.txt $zip -Force
 $hash = (Get-FileHash $zip).Hash.ToLower()
 "$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
 Write-Host "Ready: $zip ($([math]::Round((Get-Item $zip).Length / 1MB)) MB)"

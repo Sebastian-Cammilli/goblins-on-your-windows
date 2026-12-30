@@ -60,3 +60,8 @@ powershell -ExecutionPolicy Bypass -File .\release.ps1
 | `Views.cs` | Creature windows and control panel |
 | `Native.cs` | Reading windows and monitors |
 | `SelfTest.cs`, `LiveTest.cs` | Tests |
+
+## Licence
+
+[MIT](LICENSE.txt). The packaged game also contains the .NET runtime, copyright (c) .NET Foundation and
+Contributors, under the same MIT terms.
