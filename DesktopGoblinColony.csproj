@@ -7,8 +7,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <Version>1.0.0</Version>
-    <Product>Desktop Dungeon Keeper</Product>
-    <AssemblyTitle>Desktop Dungeon Keeper</AssemblyTitle>
+    <Product>Desktop Goblin Colony</Product>
+    <AssemblyTitle>Desktop Goblin Colony</AssemblyTitle>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>icon.ico</ApplicationIcon>
   </PropertyGroup>

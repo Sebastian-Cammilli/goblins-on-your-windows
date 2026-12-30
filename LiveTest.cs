@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-namespace DungeonKeeper;
+namespace DesktopGoblinColony;
 
-// Sends clicks straight to the game's own windows (your mouse is not touched): DungeonKeeper.exe --livetest
+// Sends clicks straight to the game's own windows (your mouse is not touched): DesktopGoblinColony.exe --livetest
 static class LiveTest
 {
     [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, int m, IntPtr w, IntPtr l);

@@ -1,19 +1,19 @@
 # Builds the standalone game, tests that exact file, and zips it into .\release
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-$version = ([xml](Get-Content DungeonKeeper.csproj)).Project.PropertyGroup.Version
-if (Get-Process DungeonKeeper -ErrorAction SilentlyContinue) { throw 'Close the game first.' }
+$version = ([xml](Get-Content DesktopGoblinColony.csproj)).Project.PropertyGroup.Version
+if (Get-Process DesktopGoblinColony -ErrorAction SilentlyContinue) { throw 'Close the game first.' }
 
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none -o dist
 if ($LASTEXITCODE) { throw 'Build failed.' }
 
 # Test a copy, so test results don't end up in the package
-$test = Join-Path ([IO.Path]::GetTempPath()) "DungeonKeeper-test-$PID"
+$test = Join-Path ([IO.Path]::GetTempPath()) "DesktopGoblinColony-test-$PID"
 New-Item -ItemType Directory $test | Out-Null
 try {
-    Copy-Item dist\DungeonKeeper.exe $test
+    Copy-Item dist\DesktopGoblinColony.exe $test
     $runs = '--selftest rules', '--selftest idle', '--selftest buying', '--selftest dual', '--livetest' | ForEach-Object {
-        $p = Start-Process "$test\DungeonKeeper.exe" $_ -PassThru; $null = $p.Handle   # keeps the exit code readable
+        $p = Start-Process "$test\DesktopGoblinColony.exe" $_ -PassThru; $null = $p.Handle   # keeps the exit code readable
         [pscustomobject]@{ Name = $_; Process = $p }
     }
     $failed = foreach ($r in $runs) {
@@ -25,8 +25,8 @@ try {
 } finally { Remove-Item $test -Recurse -Force }
 
 New-Item -ItemType Directory release -Force | Out-Null
-$zip = "release\DungeonKeeper-$version-win-x64.zip"
-Compress-Archive dist\DungeonKeeper.exe, README.md, CHANGELOG.md $zip -Force
+$zip = "release\DesktopGoblinColony-$version-win-x64.zip"
+Compress-Archive dist\DesktopGoblinColony.exe, README.md, CHANGELOG.md $zip -Force
 $hash = (Get-FileHash $zip).Hash.ToLower()
 "$hash  $(Split-Path $zip -Leaf)" | Set-Content "$zip.sha256" -Encoding ascii
 Write-Host "Ready: $zip ($([math]::Round((Get-Item $zip).Length / 1MB)) MB)"

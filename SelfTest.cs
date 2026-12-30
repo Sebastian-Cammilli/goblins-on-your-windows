@@ -1,6 +1,6 @@
-namespace DungeonKeeper;
+namespace DesktopGoblinColony;
 
-// Runs the rules against pretend windows: DungeonKeeper.exe --selftest rules|idle|buying|dual (independent, run them together)
+// Runs the rules against pretend windows: DesktopGoblinColony.exe --selftest rules|idle|buying|dual (independent, run them together)
 static class SelfTest
 {
     static Dictionary<IntPtr, Plat> Wins(params (int id, int l, int t, int r)[] a) =>
@@ -98,7 +98,7 @@ static class SelfTest
 
         string here = AppContext.BaseDirectory;
         Check("saves next to the program", Program.SaveFile(here) == Path.Combine(here, "save.json"));
-        Check("saves in app data if that isn't possible", Program.SaveFile(Path.Combine(here, "no-such-folder")).Contains("DesktopDungeonKeeper"));
+        Check("saves in app data if that isn't possible", Program.SaveFile(Path.Combine(here, "no-such-folder")).Contains("DesktopGoblinColony"));
 
         // Bombs, levels, peaceful mode
         w = Make(10, two); w.NextWave = 1e9; foreach (var g in w.Ents) if (g.K == Kind.Goblin) g.Dead = true; w.Gold = 100;

@@ -1,5 +1,5 @@
 using System.Media;
-namespace DungeonKeeper;
+namespace DesktopGoblinColony;
 
 // Small quiet chiptune effects, generated at start-up. One plays at a time; important ones win.
 class Sounds

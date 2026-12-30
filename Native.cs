@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
-namespace DungeonKeeper;
+namespace DesktopGoblinColony;
 
 static class Native
 {
