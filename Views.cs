@@ -1,6 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-namespace DesktopGoblinColony;
+namespace GoblinsOnYourWindows;
 
 // Each creature is its own tiny transparent window, so the rest of the desktop stays clickable.
 class SpriteWindow : NativeWindow
@@ -101,7 +101,7 @@ class Hud : Form
 
     public Hud(World w)
     {
-        this.w = w; s = (float)w.Main.S; Text = "Desktop Goblin Colony"; FormBorderStyle = FormBorderStyle.None; AutoScaleMode = AutoScaleMode.None;
+        this.w = w; s = (float)w.Main.S; Text = "Goblins on Your Windows"; FormBorderStyle = FormBorderStyle.None; AutoScaleMode = AutoScaleMode.None;
         TopMost = true; ShowInTaskbar = true; DoubleBuffered = true; StartPosition = FormStartPosition.Manual; BackColor = Color.FromArgb(32, 28, 40);
         Resizes(); Location = new Point(w.Main.R - Width - (int)(16 * s), w.Main.Ground - Height - (int)(90 * s));
     }

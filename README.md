@@ -1,4 +1,4 @@
-# Desktop Goblin Colony
+# Goblins on Your Windows
 
 A tiny goblin colony that lives on your real Windows desktop. Goblins climb your open windows to mine gold
 while heroes parachute in to destroy your dungeon's heart. Your windows are the level: move, shake or
@@ -9,7 +9,7 @@ minimize them to fight back.
 ## Play
 
 1. Download the zip from the releases page and extract it to its own folder.
-2. Run `DesktopGoblinColony.exe`. Nothing needs installing. It needs 64-bit Windows and is developed on Windows 11.
+2. Run `GoblinsOnYourWindows.exe`. Nothing needs installing. It needs 64-bit Windows and is developed on Windows 11.
 3. Un-maximize a window or two so your goblins have somewhere to climb.
 
 The program isn't code-signed, so Windows may warn you the first time you run it.
@@ -36,7 +36,7 @@ Monitors placed side by side form one long dungeon. Monitors above or below are 
 
 The game reads the position, size and type of open windows, and whether each has a title but not what
 it says. It never reads window contents and never connects to the internet. Progress is saved in `save.json`
-next to the program, or in `%LOCALAPPDATA%\DesktopGoblinColony` if that folder is read-only.
+next to the program, or in `%LOCALAPPDATA%\GoblinsOnYourWindows` if that folder is read-only.
 
 ## Build
 
@@ -44,7 +44,7 @@ Needs the .NET 11 SDK on Windows.
 
 ```powershell
 dotnet build -c Release -o build
-.\build\DesktopGoblinColony.exe
+.\build\GoblinsOnYourWindows.exe
 ```
 
 To run every test and make the release zip:

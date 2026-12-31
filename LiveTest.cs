@@ -1,8 +1,8 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
-namespace DesktopGoblinColony;
+namespace GoblinsOnYourWindows;
 
-// Sends clicks straight to the game's own windows (your mouse is not touched): DesktopGoblinColony.exe --livetest
+// Sends clicks straight to the game's own windows (your mouse is not touched): GoblinsOnYourWindows.exe --livetest
 static class LiveTest
 {
     [DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr h, int m, IntPtr w, IntPtr l);

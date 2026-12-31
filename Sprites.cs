@@ -1,6 +1,6 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
-namespace DesktopGoblinColony;
+namespace GoblinsOnYourWindows;
 
 // Pixel art as text; each frame is drawn once and cached.
 static class Sprites

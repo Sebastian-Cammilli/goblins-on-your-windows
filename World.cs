@@ -1,4 +1,4 @@
-namespace DesktopGoblinColony;
+namespace GoblinsOnYourWindows;
 
 // A window whose top edge can be walked on. Segs are the parts of that edge not hidden by other windows.
 public class Plat

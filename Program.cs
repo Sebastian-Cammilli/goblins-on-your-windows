@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-namespace DesktopGoblinColony;
+namespace GoblinsOnYourWindows;
 
 static class Program
 {
@@ -9,7 +9,7 @@ static class Program
     {
         if (args.Length > 1 && args[0] == "--selftest") return SelfTest.Run(args[1]);
         ApplicationConfiguration.Initialize();
-        using var once = new Mutex(true, "DesktopGoblinColony", out bool first);
+        using var once = new Mutex(true, "GoblinsOnYourWindows", out bool first);
         if (!first) return 0;
 
         var w = new World(new Random());
@@ -100,7 +100,7 @@ static class Program
         try { using (File.Create(Path.Combine(dir, "save.json.check"), 1, FileOptions.DeleteOnClose)) { } }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException)
         {
-            dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DesktopGoblinColony");
+            dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoblinsOnYourWindows");
         }
         return Path.Combine(dir, "save.json");
     }
