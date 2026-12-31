@@ -18,7 +18,10 @@ public record Floor(int L, int T, int R, int Ground, double S)
     public bool Covered;              // a full-screen app is hiding it
 }
 
-public enum Kind { Goblin, Knight, Boss, Thief, Archer, Heart, Gold, Turret, Barracks, Burrow, Bolt, Text, Bomb, Boom, Poof, Rope }
+public enum Kind { Goblin, Knight, Boss, Thief, Archer, Heart, Gold, Turret, Barracks, Burrow, Bolt, Text, Bomb, Boom, Poof, Rope, Cleric, Spikes }   // saved as numbers: only add at the end
+
+// Rewards for beating a boss. Each can be taken more than once.
+public enum Perk { Picks, Pockets, Feet, Skin, Crossbows, Heart, Bombs, Falls }
 
 public class Ent
 {
@@ -31,8 +34,8 @@ public class Ent
     public bool Moving, Dragged, Chute, Dead;
     public IntPtr ClimbTo; public double ClimbOff; public bool RopeDown; public IntPtr RopeFrom;
     public Ent Target; public double WanderX; public string Text;
-    public bool Hostile => K is Kind.Knight or Kind.Boss or Kind.Thief or Kind.Archer;
-    public bool Building => K is Kind.Heart or Kind.Turret or Kind.Barracks or Kind.Burrow;
+    public bool Hostile => K is Kind.Knight or Kind.Boss or Kind.Thief or Kind.Archer or Kind.Cleric;
+    public bool Building => K is Kind.Heart or Kind.Turret or Kind.Barracks or Kind.Burrow or Kind.Spikes;
     public bool Grabbable => K is Kind.Goblin or Kind.Bomb || Building;
     public bool Climbing => ClimbTo != IntPtr.Zero || RopeDown;
 }
@@ -41,7 +44,7 @@ public class Ent
 public class World
 {
     public static readonly IntPtr Ground = new(-1);
-    public const int GoblinCost = 20, TurretCost = 45, BarracksCost = 60, BurrowCost = 35;
+    public const int GoblinCost = 20, TurretCost = 45, BarracksCost = 60, BurrowCost = 35, SpikesCost = 30;
 
     public readonly List<Ent> Ents = new();
     public Dictionary<IntPtr, Plat> Plats = new();
@@ -51,6 +54,9 @@ public class World
     public double NextWave, goldTimer, reviveTimer;
     public bool Over, Paused, Peaceful;   // Peaceful: heroes only come when called
     public Ent Heart;
+    public int[] Perks = new int[Enum.GetValues<Perk>().Length];
+    public List<Perk> Offer = new();  // rewards to choose from right now
+    public int Owed;                  // further rewards waiting behind this one
     public Action<string> Sound = _ => { };
     readonly Random rnd;
     readonly List<Ent> spawn = new();
@@ -68,6 +74,7 @@ public class World
         foreach (var e in Ents) e.Dead = true;
         spawn.Clear();
         Gold = 30; Wave = 0; Kills = 0; NextWave = 45; goldTimer = 0; reviveTimer = 0; Over = false; Paused = false;
+        Array.Clear(Perks); Offer.Clear(); Owed = 0;
         double cx = (Main.L + Main.R) / 2.0; Use(cx);
         Heart = Add(Kind.Heart, cx, GroundAt(cx), 100);
         for (int i = 0; i < 3; i++) NewGoblin(cx + (i - 1) * 60 * S);
@@ -81,7 +88,7 @@ public class World
         spawn.Add(e);
         return e;
     }
-    void NewGoblin(double x) => Add(Kind.Goblin, x, GroundAt(x) - 40 * S, 20);
+    void NewGoblin(double x) => SetLevel(Add(Kind.Goblin, x, GroundAt(x) - 40 * S, 20), 0);
     void Popup(string t, Ent at) { var e = Add(Kind.Text, at.X, at.Y - 45 * S, 1); e.Text = t; e.Life = 1.1; }
 
     IEnumerable<Ent> All => Ents.Concat(spawn).Where(e => !e.Dead);
@@ -91,7 +98,7 @@ public class World
 
     // Each building costs 35% more than the last of its kind.
     public int Cost(Kind k) => k == Kind.Goblin ? GoblinCost : k == Kind.Bomb ? 12 + Wave
-        : (int)((k == Kind.Turret ? TurretCost : k == Kind.Barracks ? BarracksCost : BurrowCost) * Math.Pow(1.35, Count(k)));
+        : (int)((k == Kind.Turret ? TurretCost : k == Kind.Barracks ? BarracksCost : k == Kind.Spikes ? SpikesCost : BurrowCost) * Math.Pow(1.35, Count(k)));
     public bool CanBuy(Kind k) => !Over && Gold >= Cost(k) && (k != Kind.Goblin || Count(Kind.Goblin) < Cap);
     public bool Buy(Kind k)
     {
@@ -101,6 +108,17 @@ public class World
         if (k == Kind.Goblin) NewGoblin(Heart.X);
         else { double x = Math.Clamp(Heart.X + (rnd.NextDouble() - .5) * 500 * S, Left + 40 * S, Right - 40 * S); Add(k, x, GroundAt(x) - 120 * S, 1); }
         return true;
+    }
+
+    int Has(Perk p) => Perks[(int)p];
+    void MakeOffer() => Offer = Enum.GetValues<Perk>().OrderBy(_ => rnd.Next()).Take(3).ToList();
+    public void Take(Perk p)
+    {
+        if (!Offer.Contains(p)) return;
+        Perks[(int)p]++; Offer.Clear(); Sound("level");
+        if (p == Perk.Skin) foreach (var g in All.Where(e => e.K == Kind.Goblin)) { g.MaxHp += 10; g.Hp += 10; }
+        if (p == Perk.Heart) { Heart.MaxHp += 30; Heart.Hp = Heart.MaxHp; }
+        if (Owed > 0) { Owed--; MakeOffer(); }
     }
 
     // Call whenever the real windows change; anything standing on a window rides along with it.
@@ -150,6 +168,12 @@ public class World
             if (e.K == Kind.Goblin) Goblin(e, dt);
             else if (e.Hostile) Hero(e, dt);
             else if (e.K == Kind.Turret) Turret(e);
+            else if (e.K == Kind.Spikes && e.Cool <= 0)
+            {
+                var on = Ents.Where(h => h.Hostile && !h.Dead && Reach(e, h, 24)).ToList();
+                if (on.Count > 0) e.Cool = 1;
+                foreach (var h in on) Hurt(h, SpikeDamage);
+            }
             else if (e.K == Kind.Bomb && e.Life > 0)
             {
                 e.Life -= dt;
@@ -191,7 +215,7 @@ public class World
         if (hit == IntPtr.Zero) { if (e.Y < best) return false; hit = Ground; }
         e.Y = best; e.On = hit; e.VX = e.VY = 0; e.Ignore = IntPtr.Zero;
         double drop = (e.Y - e.FallFrom) / S;
-        if (e.Hostile && !e.Chute && !e.RopeDown && drop > 90) { Hurt(e, Math.Round(drop / 14)); Sound("fall"); }
+        if (e.Hostile && !e.Chute && !e.RopeDown && drop > 90) { Hurt(e, Math.Round(drop / 14 * (1 + .5 * Has(Perk.Falls)))); Sound("fall"); }
         e.Chute = false; e.RopeDown = false; e.WanderX = e.X;
         return true;
     }
@@ -208,12 +232,13 @@ public class World
 
     // Bombs are lit when the player lets go of them.
     public void Light(Ent bomb) => bomb.Life = 1.5;
-    public double BombDamage => Math.Round(20 * Math.Pow(1.12, Wave));
+    public double BombDamage => Math.Round(20 * Math.Pow(1.12, Wave) * (1 + .4 * Has(Perk.Bombs)));
+    public double SpikeDamage => 4 + Wave / 2;
     void Explode(Ent bomb)
     {
         bomb.Dead = true; Sound("boom");
         Add(Kind.Boom, bomb.X, bomb.Y + 30 * S, 1).Life = .35;
-        foreach (var h in Ents.Where(h => h.Hostile && !h.Dead && Dist(bomb, h) < 120 * S).ToList())
+        foreach (var h in Ents.Where(h => h.Hostile && !h.Dead && Dist(bomb, h) < 120 * S * (1 + .3 * Has(Perk.Bombs))).ToList())
         {
             Hurt(h, BombDamage);
             if (h.Dead || h.K == Kind.Boss) continue;
@@ -279,18 +304,19 @@ public class World
 
     void Goblin(Ent e, double dt)
     {
+        double quick = 1 + .2 * Has(Perk.Feet);
         Ent foe = Ents.Where(h => h.Hostile && Exists(h) && (Dist(e, h) < 330 * S || Reach(h, Heart, 60))).MinBy(h => Dist(e, h));
         if (foe != null)
         {
             e.Work = 0;
             if (Reach(e, foe, 26)) { e.Face = foe.X < e.X ? -1 : 1; if (e.Cool <= 0) { e.Cool = .8; e.Lunge = .15; Hurt(foe, GoblinDamage + 1.5 * e.Level, e); } }
-            else MoveTo(e, foe.X, foe.On, 105, dt);
+            else MoveTo(e, foe.X, foe.On, 105 * quick, dt);
             return;
         }
         if (e.Carry > 0)
         {
             if (Reach(e, Heart, 24)) { Gold += e.Carry; Popup("+" + e.Carry, e); e.Carry = 0; Sound("coin"); }
-            else MoveTo(e, Heart.X, Ground, 75, dt);
+            else MoveTo(e, Heart.X, Ground, 75 * quick, dt);
             return;
         }
         if (!Exists(e.Target) || e.Target.K != Kind.Gold)
@@ -300,10 +326,10 @@ public class World
         }
         if (e.Target != null)
         {
-            if (!MoveTo(e, e.Target.X, e.Target.On, 85, dt)) return;
-            e.Work += dt;
+            if (!MoveTo(e, e.Target.X, e.Target.On, 85 * quick, dt)) return;
+            e.Work += dt * (1 + .5 * Has(Perk.Picks));
             if (e.Work < 2) return;
-            e.Work = 0; e.Carry = Math.Min(5, e.Target.Amount); e.Target.Amount -= e.Carry;
+            e.Work = 0; e.Carry = Math.Min(5 + 3 * Has(Perk.Pockets), e.Target.Amount); e.Target.Amount -= e.Carry;
             if (e.Target.Amount <= 0) e.Target.Dead = true;
             e.Target = null;
             return;
@@ -320,6 +346,16 @@ public class World
         {
             Ent aim = Ents.Where(g => g.K == Kind.Goblin && Exists(g) && Dist(e, g) < 230 * S).MinBy(g => Dist(e, g)) ?? (Dist(e, Heart) < 200 * S ? Heart : null);
             if (aim != null) { e.Face = aim.X < e.X ? -1 : 1; if (e.Cool <= 0) { e.Cool = 1.8; Shoot(e, aim, 2 + Wave / 6); } return; }
+        }
+        if (e.K == Kind.Cleric)
+        {
+            if (e.Cool <= 0 && Ents.Where(h => h.Hostile && h != e && h.K != Kind.Cleric && !h.Dead && h.Hp < h.MaxHp && Dist(e, h) < 220 * S).MinBy(h => h.Hp / h.MaxHp) is { } hurt)
+            {
+                double heal = Math.Min(Math.Ceiling(hurt.MaxHp * (hurt.K == Kind.Boss ? .06 : .2)), hurt.MaxHp - hurt.Hp);
+                e.Cool = 2.5; e.Lunge = .15; hurt.Hp += heal; Popup("♥" + Math.Ceiling(heal), hurt); Sound("heal");
+            }
+            // Hangs back while others do the fighting.
+            if (e.On == Ground && Math.Abs(e.X - Heart.X) < 170 * S && Ents.Any(h => h.Hostile && h.K != Kind.Cleric && !h.Dead)) return;
         }
         double dmg = (e.K == Kind.Boss ? 8 : 3) + Wave / 5;
         Ent gob = Ents.Where(g => g.K == Kind.Goblin && Exists(g) && Reach(e, g, 28)).MinBy(g => Dist(e, g));
@@ -358,7 +394,7 @@ public class World
         if (e.On == IntPtr.Zero || e.Cool > 0) return;
         Ent foe = Ents.Where(h => h.Hostile && !h.Dead && Dist(e, h) < 420 * S).MinBy(h => Dist(e, h));
         if (foe == null) return;
-        e.Cool = 1.3; e.Face = foe.X < e.X ? -1 : 1;
+        e.Cool = 1.3 / (1 + .25 * Has(Perk.Crossbows)); e.Face = foe.X < e.X ? -1 : 1;
         Shoot(e, foe, 5);
     }
 
@@ -377,7 +413,7 @@ public class World
         if (g.Level >= 5 || ++g.Xp < g.Level + 1) return;
         g.Xp = 0; SetLevel(g, g.Level + 1); Popup("+Level " + g.Level, g); Sound("level");
     }
-    static void SetLevel(Ent g, int n) { g.Level = n; g.Hp = g.MaxHp = 20 + 8 * n; }
+    void SetLevel(Ent g, int n) { g.Level = n; g.Hp = g.MaxHp = 20 + 8 * n + 10 * Has(Perk.Skin); }
 
     void Hurt(Ent e, double dmg, Ent by = null)
     {
@@ -389,6 +425,7 @@ public class World
         Add(Kind.Poof, e.X, e.Y, 1).Life = .3;
         if (by?.K == Kind.Goblin) Reward(by);
         if (e.Hostile) { int g = (e.K == Kind.Boss ? 40 : 4 + Wave / 2) + e.Carry; Gold += g; Kills++; Sound("kill"); Popup("+" + g + " gold", e); }
+        if (e.K == Kind.Boss) { if (Offer.Count == 0) MakeOffer(); else Owed++; }
     }
 
     // ---- spawning ----
@@ -407,17 +444,26 @@ public class World
         else { double x = RandomX(); Add(Kind.Gold, x, GroundAt(x), 1).Amount = 10; }
     }
 
+    // Who comes in a given wave, so the panel can announce it.
+    public static List<Kind> Party(int wave)
+    {
+        var l = new List<Kind>();
+        for (int i = 0; i < Math.Min(14, 1 + wave / 2); i++)
+            l.Add(wave >= 3 && i % 4 == 1 ? Kind.Thief : wave >= 6 && i % 4 == 2 ? Kind.Archer : wave >= 8 && i % 4 == 3 ? Kind.Cleric : Kind.Knight);
+        if (wave % 5 == 0) l.Add(Kind.Boss);
+        return l;
+    }
+
+    // Calling heroes early pays for the time skipped.
+    public int CallBonus => Peaceful ? 0 : (int)(Math.Max(0, NextWave) / 4);
+    public void CallWave() { if (Over) return; Gold += CallBonus; StartWave(); }
+
     public void StartWave()
     {
         Wave++; NextWave = 40; Best = Math.Max(Best, Wave); Sound("wave");
-        int n = Math.Min(14, 1 + Wave / 2);
         double hp = 10 * Math.Pow(1.15, Wave);
-        for (int i = 0; i < n; i++)
-        {
-            var k = Wave >= 3 && i % 4 == 1 ? Kind.Thief : Wave >= 6 && i % 4 == 2 ? Kind.Archer : Kind.Knight;
-            SpawnHero(k, Math.Round(hp * (k == Kind.Knight ? 1 : .7)), i);
-        }
-        if (Wave % 5 == 0) SpawnHero(Kind.Boss, Math.Round(50 * Math.Pow(1.15, Wave)), 0);
+        int i = 0;
+        foreach (var k in Party(Wave)) SpawnHero(k, Math.Round(hp * (k == Kind.Boss ? 5 : k == Kind.Knight ? 1 : .7)), k == Kind.Boss ? 0 : i++);
     }
 
     public Ent SpawnHero(Kind k, double hp, int i)
@@ -441,11 +487,13 @@ public class World
         public int Gold { get; set; } public int Wave { get; set; } public int Kills { get; set; }
         public double NextWave { get; set; } public double HeartHp { get; set; } public double HeartX { get; set; }
         public int Goblins { get; set; } public List<int> Levels { get; set; } public List<Built> Buildings { get; set; } = new();
+        public int[] Perks { get; set; } public List<Perk> Offer { get; set; } public int Owed { get; set; }
     }
     public class Built { public Kind K { get; set; } public double X { get; set; } public double Y { get; set; } }
 
     public Save ToSave() => new()
     {
+        Perks = Perks.ToArray(), Offer = Offer.ToList(), Owed = Owed,
         Peaceful = Peaceful, Levels = All.Where(e => e.K == Kind.Goblin).Select(e => e.Level).OrderDescending().ToList(),
         Best = Best, Playing = !Over, Gold = Gold, Wave = Wave, Kills = Kills, NextWave = NextWave, HeartHp = Heart.Hp, HeartX = Heart.X, Goblins = Count(Kind.Goblin),
         Buildings = All.Where(e => (e.Building || e.K == Kind.Bomb) && e != Heart).Select(e => new Built { K = e.K, X = e.X, Y = e.Y }).ToList()
@@ -458,10 +506,13 @@ public class World
         if (!s.Playing || s.HeartHp <= 0) return;
         foreach (var e in spawn) if (e.K == Kind.Goblin) e.Dead = true;
         Gold = Math.Max(0, s.Gold); Wave = Math.Max(0, s.Wave); Kills = s.Kills; NextWave = Math.Clamp(s.NextWave, 20, 45);
+        for (int i = 0; i < Math.Min(Perks.Length, s.Perks?.Length ?? 0); i++) Perks[i] = Math.Clamp(s.Perks[i], 0, 100);
+        Offer = (s.Offer ?? new()).Where(p => Enum.IsDefined(p)).Distinct().Take(3).ToList(); Owed = Math.Clamp(s.Owed, 0, 100);
+        Heart.MaxHp += 30 * Has(Perk.Heart);
         Heart.Hp = Math.Min(s.HeartHp, Heart.MaxHp); Heart.X = Math.Clamp(s.HeartX, Left, Right);
         Heart.Y = GroundAt(Heart.X); Use(Heart.X);
         foreach (var b in s.Buildings ?? new())
-            if (b.K is Kind.Turret or Kind.Barracks or Kind.Burrow or Kind.Bomb) { double x = Math.Clamp(b.X, Left, Right); Add(b.K, x, Math.Min(b.Y, GroundAt(x)) - 2, 1); }
+            if (b.K is Kind.Turret or Kind.Barracks or Kind.Burrow or Kind.Bomb or Kind.Spikes) { double x = Math.Clamp(b.X, Left, Right); Add(b.K, x, Math.Min(b.Y, GroundAt(x)) - 2, 1); }
         for (int i = 0; i < Math.Min(s.Goblins, Cap); i++)
         {
             NewGoblin(Heart.X + (rnd.NextDouble() - .5) * 300 * S);

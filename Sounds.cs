@@ -11,7 +11,7 @@ class Sounds
     public Sounds()
     {
         Make("hit", 0, 190, 120, .05); Make("coin", 1, 880, 1320, .10); Make("buy", 2, 520, 780, .12); Make("throw", 2, 300, 900, .15);
-        Make("boom", 4, 140, 30, .4); Make("level", 3, 600, 1500, .25);
+        Make("boom", 4, 140, 30, .4); Make("level", 3, 600, 1500, .25); Make("heal", 1, 500, 620, .12);
         Make("fall", 2, 500, 90, .18); Make("kill", 2, 660, 330, .14); Make("steal", 3, 900, 450, .25); Make("wave", 4, 220, 440, .45); Make("over", 5, 400, 70, .9);
     }
 

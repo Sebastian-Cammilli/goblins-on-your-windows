@@ -121,6 +121,38 @@ static class SelfTest
         w.StartWave(); bool roped = false; for (int i = 0; i < 9000; i++) { w.Step(.033); roped |= w.Ents.Any(e => e.K == Kind.Rope); }
         Check("ropes appear for climbers and are cleaned up", roped && w.Ents.Count(e => e.K == Kind.Rope) <= w.Ents.Count(e => e.Climbing));
 
+        // Clerics, spikes, rewards, early calls
+        w = Make(14, two); w.NextWave = 1e9; foreach (var g in w.Ents) if (g.K == Kind.Goblin) g.Dead = true;
+        near = Put(Kind.Knight, 300); near.Hp = 40; var priest = Put(Kind.Cleric, 200); w.Step(.01); w.Step(.01);
+        Check("cleric heals a wounded hero", near.Hp == 60 && priest.Hp == 100);
+        for (int i = 0; i < 900; i++) { w.Step(.033); near.Hp = near.MaxHp; w.Heart.Hp = 100; }
+        Check("cleric hangs back while others fight", Math.Abs(priest.X - w.Heart.X) is > 100 and < 200);
+        near.Dead = true; for (int i = 0; i < 600 && w.Heart.Hp == 100; i++) w.Step(.033);
+        Check("a cleric left alone attacks", w.Heart.Hp < 100);
+
+        w = Make(15, two); w.NextWave = 1e9; foreach (var g in w.Ents) if (g.K == Kind.Goblin) g.Dead = true; w.Gold = 100;
+        w.Buy(Kind.Spikes); w.Step(.01); var trap = w.Ents.First(e => e.K == Kind.Spikes); trap.X = 500; trap.Y = 395; trap.FallFrom = 395; trap.On = IntPtr.Zero;
+        for (int i = 0; i < 10; i++) w.Step(.033);
+        near = On1(Kind.Knight); near.X = 470; away = Put(Kind.Knight, 500); for (int i = 0; i < 30; i++) w.Step(.033);
+        Check("spikes on a window hurt only heroes on it", trap.On == (IntPtr)1 && near.Hp < 100 && away.Hp == 100);
+
+        w = Make(16, two); w.NextWave = 1e9; w.Peaceful = true; foreach (var g in w.Ents) if (g.K == Kind.Goblin) { g.Hp = 1000; g.MaxHp = 1000; }
+        foreach (int at in new[] { 900, 1000 }) Put(Kind.Boss, at).Hp = 1;
+        for (int i = 0; i < 600 && w.Kills < 2; i++) w.Step(.033);
+        Check("each beaten boss gives a reward", w.Offer.Distinct().Count() == 3 && w.Owed == 1);
+        w.Offer = new() { Perk.Heart, Perk.Skin, Perk.Pockets }; w.Heart.Hp = 50; w.Take(Perk.Falls); bool refused = w.Offer.Count == 3;
+        w.Take(Perk.Heart); Check("only offered rewards can be taken, then the next is offered", refused && w.Heart.Hp == 130 && w.Offer.Count == 3 && w.Owed == 0);
+        w.Offer = new() { Perk.Skin }; w.Take(Perk.Skin); w.Offer = new() { Perk.Picks, Perk.Feet }; w.Gold = 100; w.Buy(Kind.Spikes); w.Gold = 100; w.Buy(Kind.Goblin); w.Step(.01);
+        Check("new goblins get earlier rewards", w.Ents.Last(e => e.K == Kind.Goblin).MaxHp == 30);
+        var again = Make(17, two); again.Load(System.Text.Json.JsonSerializer.Deserialize<World.Save>(System.Text.Json.JsonSerializer.Serialize(w.ToSave()))); again.Step(.01);
+        Check("rewards and spikes are saved", again.Heart.Hp == 130 && again.Perks.SequenceEqual(w.Perks) && again.Offer.SequenceEqual(w.Offer) && again.Count(Kind.Spikes) == 1);
+        again.Reset(); Check("a new game starts without rewards", again.Perks.Sum() == 0 && again.Offer.Count == 0 && again.Heart.MaxHp == 100);
+        again.Load(System.Text.Json.JsonSerializer.Deserialize<World.Save>("""{"Best":9,"Muted":false,"Peaceful":false,"Playing":true,"Gold":55,"Wave":7,"Kills":3,"NextWave":30,"HeartHp":80,"HeartX":900,"Goblins":2,"Levels":[2,0],"Buildings":[{"K":7,"X":500,"Y":1040}]}"""));
+        again.Step(.01); Check("a version 1.0.0 save still loads", again.Wave == 7 && again.Count(Kind.Turret) == 1 && again.Heart.Hp > 79 && again.Ents.Where(e => e.K == Kind.Goblin).Select(e => e.Level).SequenceEqual(new[] { 2, 0 }));
+        again.Gold = 0; again.NextWave = 40; again.CallWave(); int paid = again.Gold; again.Peaceful = true; again.CallWave();
+        Check("calling early pays, but not in peaceful mode", paid == 10 && again.Gold == 10 && again.Wave == 9);
+        Check("the panel announces the right heroes", Hud.Forecast(10) == "Next: 2 knights, 2 thieves, 1 archer, 1 cleric, 1 boss");
+
         // Save and resume
         w.Gold = 100; w.Buy(Kind.Turret); w.Wave = 7; w.Best = 9; w.Gold = 55; w.Step(.01);
         var back = System.Text.Json.JsonSerializer.Deserialize<World.Save>(System.Text.Json.JsonSerializer.Serialize(w.ToSave()));
@@ -141,8 +173,9 @@ static class SelfTest
                 if (t % 30 != 0) continue;
                 cut = watch.Elapsed.TotalSeconds > 50; most = Math.Max(most, w.Ents.Count);
                 if (!shop) continue;
+                if (w.Offer.Count > 0) w.Take(w.Offer[0]);
                 if (w.Count(Kind.Goblin) < w.Cap) w.Buy(Kind.Goblin);
-                else w.Buy(new[] { Kind.Turret, Kind.Burrow, Kind.Barracks }.MinBy(w.Cost));
+                else w.Buy(new[] { Kind.Turret, Kind.Burrow, Kind.Barracks, Kind.Spikes }.MinBy(w.Cost));
             }
             res[s] = (w.Wave, w.Over, cut, most);
         });

@@ -16,7 +16,9 @@ The program isn't code-signed, so Windows may warn you the first time you run it
 
 ## How it works
 
-- **Protect the heart.** Heroes arrive every 40 seconds, with a boss every fifth wave.
+- **Protect the heart.** Heroes arrive every 40 seconds, with a boss every fifth wave. The panel shows who is coming next,
+  and calling them early earns extra gold.
+- **Choose rewards.** Each boss you beat lets you pick one of three upgrades for the rest of the game.
 - **Goblins** mine, carry gold and fight on their own. They level up by defeating heroes.
 - **Use your windows.** Minimize one to drop the heroes on it, or shake it sideways to throw them off.
 - **Drag things.** Throw goblins and bombs, and place crossbows on windows.
@@ -29,6 +31,7 @@ The program isn't code-signed, so Windows may warn you the first time you run it
 | Burrow | Room for 3 more goblins |
 | Barracks | Goblins hit harder |
 | Bomb | Throw it at heroes |
+| Spikes | Hurt heroes who walk over them |
 
 Monitors placed side by side form one long dungeon. Monitors above or below are not used.
 

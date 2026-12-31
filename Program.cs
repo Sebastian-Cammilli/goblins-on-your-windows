@@ -26,6 +26,20 @@ static class Program
         }
         Area(); w.SetPlats(Native.Windows(w.Floors)); w.Reset();
         if (args.Contains("--livetest")) return LiveTest.Run(w);
+        // Developer aid: --draw out.png  -> a sample scene with pretend windows, drawn without showing anything
+        if (args.Length > 1 && args[0] == "--draw")
+        {
+            int L = w.Main.R - 1500, G = w.Main.Ground;
+            w.SetPlats(new() { [1] = new Plat { Id = 1, L = L, T = G - 420, R = L + 700, B = G, Segs = { (L, L + 700) } } });
+            w.Gold = 900; w.NextWave = 23; foreach (var k in new[] { Kind.Turret, Kind.Barracks, Kind.Burrow, Kind.Bomb, Kind.Spikes }) w.Buy(k);
+            w.Step(.01); w.Wave = 7; int n = 0;
+            foreach (var k in new[] { Kind.Knight, Kind.Thief, Kind.Archer, Kind.Cleric, Kind.Boss })
+            { var e = w.SpawnHero(k, 60, 0); e.Chute = false; e.X = L + 80 + 130 * n++; e.Y = G - 422; e.On = IntPtr.Zero; e.FallFrom = e.Y; }
+            foreach (var e in w.Ents) if (e.K == Kind.Spikes) { e.X = L + 600; e.Y = G - 422; e.On = IntPtr.Zero; }
+            for (int i = 0; i < 20; i++) w.Step(.03);
+            w.Offer = new() { Perk.Heart, Perk.Falls, Perk.Crossbows };
+            using var panel = new Hud(w); panel.Fit(); _ = panel.Handle; Snap(w, panel, args[1], "drawn"); return 0;
+        }
         var hud = new Hud(w); var views = new Dictionary<Ent, SpriteWindow>();
         var clock = Stopwatch.StartNew(); double last = 0, hudT = 0, areaT = 0; bool hidden = false;
 
@@ -50,7 +64,7 @@ static class Program
         // Developer aid: --snap out.png seconds  -> draws only the game (not your desktop) to a file, then quits
         int si = Array.IndexOf(args, "--snap");
 
-        if (si >= 0) { w.Gold = 500; w.Buy(Kind.Turret); w.Buy(Kind.Barracks); w.Buy(Kind.Burrow); w.Buy(Kind.Bomb); for (int i = 0; i < 6; i++) w.StartWave(); }
+        if (si >= 0) { w.Gold = 500; w.Buy(Kind.Turret); w.Buy(Kind.Barracks); w.Buy(Kind.Burrow); w.Buy(Kind.Bomb); w.Buy(Kind.Spikes); for (int i = 0; i < 8; i++) w.StartWave(); w.Offer = new() { Perk.Picks, Perk.Falls, Perk.Heart }; }
         var timer = new System.Windows.Forms.Timer { Interval = 15 };
         timer.Tick += (_, _) =>
         {
@@ -82,7 +96,7 @@ static class Program
             }
             SpriteWindow.EndMoves();
             Lap(2);
-            if (now > hudT) { hudT = now + .2; hud.Invalidate(); }
+            if (now > hudT) { hudT = now + .2; hud.Fit(); hud.Invalidate(); }
             if (si >= 0 && now > double.Parse(args[si + 2]) - .3) foreach (var b in w.Ents) if (b.K == Kind.Bomb && b.Life <= 0) b.Life = .1;
             if (si >= 0 && now > double.Parse(args[si + 2])) { Snap(w, hud, args[si + 1], $"ticks/s={ticks / now:F0} ms per tick: windows={cost[0] / ticks:F2} rules={cost[1] / ticks:F2} sprites={cost[2] / ticks:F2}"); Application.Exit(); }
         };

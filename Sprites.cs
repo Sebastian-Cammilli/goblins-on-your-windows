@@ -31,6 +31,7 @@ static class Sprites
     static readonly string[] Burrow = {
         "......dddd......", "...ddggggggdd...", "..dgggwggggggd..", ".dggggkkkkggggd.", ".dggkkkkkkkkggd.", "dgggkykkkykkgggd", "dgggkkkkkkkkgggd" };
     static readonly string[] Bomb = { ".....yo.", "....n...", "..kkkk..", ".kwkkkk.", "kwkkkkkk", "kkkkkkkk", ".kkkkkk.", "..kkkk.." };
+    static readonly string[] Spikes = { "..w...w...w...", "..s...s...s...", ".ssS.ssS.ssS..", ".ssS.ssS.ssS..", "nnnnnnnnnnnnnn" };
     static readonly string[] Boom1 = { "................", ".....oooooo.....", "...ooyyyyyyoo...", "..oyyywwwwyyyo..", "..oyywwwwwwyyo..", "..oyywwwwwwyyo..", "..oyyywwwwyyyo..", "...ooyyyyyyoo...", ".....oooooo....." };
     static readonly string[] Boom2 = { "r...oo...oo...r.", "..oyyo.r.oyyo...", ".oyy..oyyo..yyo.", "oy...........yo.", "r.oy.......yo..r", "oy...........yo.", ".oyy..oyyo..yyo.", "..oyyo.r.oyyo...", "r...oo...oo...r." };
     static readonly string[] Poof1 = { "..ww.ww..", ".wwwwwww.", "wwwwwwwww", ".wwwwwww.", "..ww.ww.." }, Poof2 = { "w...w...w", "..s...s..", "s...s...s", "..s...s..", "w...w...w" };
@@ -62,8 +63,8 @@ static class Sprites
     {
         string[] art = e.K switch
         {
-            Kind.Goblin => GoblinTop, Kind.Knight or Kind.Boss or Kind.Thief or Kind.Archer => KnightTop, Kind.Heart => Heart, Kind.Gold => Gold,
-            Kind.Turret => Turret, Kind.Barracks => Barracks, Kind.Burrow => Burrow, Kind.Bomb => Bomb,
+            Kind.Goblin => GoblinTop, Kind.Knight or Kind.Boss or Kind.Thief or Kind.Archer or Kind.Cleric => KnightTop, Kind.Heart => Heart, Kind.Gold => Gold,
+            Kind.Turret => Turret, Kind.Barracks => Barracks, Kind.Burrow => Burrow, Kind.Bomb => Bomb, Kind.Spikes => Spikes,
             Kind.Boom => frame == 0 ? Boom1 : Boom2, Kind.Poof => frame == 0 ? Poof1 : Poof2, _ => Bolt
         };
         if (e.K == Kind.Goblin || e.Hostile)
@@ -73,6 +74,7 @@ static class Sprites
         if (e.K == Kind.Bomb && frame == 1) art = art.Select(r => r.Replace('k', 'r')).ToArray();
         if (e.K == Kind.Thief) art = art.Select(r => r.Replace('k', 'y').Replace('s', 'm').Replace('u', 'k').Replace('r', 'm').Replace('S', 'm')).ToArray();
         if (e.K == Kind.Archer) art = art.Select(r => r.Replace('s', 'd').Replace('u', 'b').Replace('S', 'n')).ToArray();
+        if (e.K == Kind.Cleric) art = art.Select(r => r.Replace('s', 'w').Replace('u', 'w').Replace('y', 'r').Replace('S', 'o')).ToArray();
         int w = 16, top = e.K is Kind.Bolt or Kind.Boom or Kind.Poof ? 0 : e.Chute ? 9 : 5, h = top + art.Length;
         var bmp = new Bitmap(w * px, h * px, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
         using var g = Graphics.FromImage(bmp);
@@ -85,6 +87,7 @@ static class Sprites
         if (e.K == Kind.Goblin && frame == 3) Blit(new[] { "SSS", ".n.", ".n." }, 12, top + 5);
         if (e.K == Kind.Goblin && frame == 2) Blit(new[] { "..S", "nnS", "..S" }, 12, top + 3);
         if (e.K == Kind.Archer) Blit(new[] { "n..", "wn.", "w.n", "wn.", "n.." }, 13, top + 5);
+        if (e.K == Kind.Cleric) Blit(new[] { ".y.", "yyy", ".y.", ".n.", ".n.", ".n.", ".n." }, 13, top + 3);
         if (e.Carry > 0) Blit(new[] { "..yy..", ".yyyo.", "yywyoo" }, 5, top - 3);
         if (e.Chute) Blit(Chute, 1, 1);
         if (e.Face < 0) bmp.RotateFlip(RotateFlipType.RotateNoneFlipX);
@@ -116,7 +119,7 @@ static class Sprites
         path.AddString(t, ff, (int)FontStyle.Bold, (float)(15 * s), new RectangleF(0, 0, bmp.Width, bmp.Height), fmt);
         using var pen = new Pen(Color.Black, (float)(3 * s)) { LineJoin = LineJoin.Round };
         g.DrawPath(pen, path);
-        g.FillPath(t[0] == '+' ? Brushes.Gold : Brushes.Tomato, path);
+        g.FillPath(t[0] == '+' ? Brushes.Gold : t[0] == '♥' ? Brushes.LimeGreen : Brushes.Tomato, path);
         return bmp;
     }
 }

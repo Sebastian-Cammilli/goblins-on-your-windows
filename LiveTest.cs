@@ -33,8 +33,12 @@ static class LiveTest
             var r = hits.First(h => h.id == id).r; int l = (int)(r.X + r.Width / 2) | (int)(r.Y + r.Height / 2) << 16;
             SendMessageW(hud.Handle, 0x201, 1, l); SendMessageW(hud.Handle, 0x202, 0, l);
         }
+        int low = hud.Bottom, tall = hud.Height; w.Offer = new() { Perk.Picks, Perk.Feet, Perk.Skin }; hud.Fit();
+        Check("rewards open upwards", hud.Bottom == low && hud.Height > tall);
+        Click("pause"); Check("other buttons still work beside rewards", w.Paused); Click("pause");
+        Click("perk1"); Check("reward button takes that reward", w.Perks[(int)Perk.Feet] == 1 && w.Offer.Count == 0 && hud.Height == tall && hud.Bottom == low);
         bool muted = false; hud.ToggleMute = () => muted = !muted;
-        foreach (var (k, name) in new[] { (Kind.Goblin, "Goblin"), (Kind.Turret, "Crossbow"), (Kind.Burrow, "Burrow"), (Kind.Barracks, "Barracks"), (Kind.Bomb, "Bomb") })
+        foreach (var (k, name) in new[] { (Kind.Goblin, "Goblin"), (Kind.Turret, "Crossbow"), (Kind.Burrow, "Burrow"), (Kind.Barracks, "Barracks"), (Kind.Bomb, "Bomb"), (Kind.Spikes, "Spikes") })
         {
             w.Gold = 1000; int n = w.Count(k), cost = w.Cost(k); Click(name);
             Check($"{name} button buys one", w.Count(k) == n + 1 && w.Gold == 1000 - cost);
