@@ -1,4 +1,6 @@
 # Builds the standalone game, tests that exact file, and zips it into .\release
+# -CI: for build servers. Skips the live test, which needs a real desktop, and runs the rest one at a time.
+param([switch]$CI)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 $version = ([xml](Get-Content GoblinsOnYourWindows.csproj)).Project.PropertyGroup.Version
@@ -12,8 +14,11 @@ $test = Join-Path ([IO.Path]::GetTempPath()) "GoblinsOnYourWindows-test-$PID"
 New-Item -ItemType Directory $test | Out-Null
 try {
     Copy-Item dist\GoblinsOnYourWindows.exe $test
-    $runs = '--selftest rules', '--selftest idle', '--selftest buying', '--selftest dual', '--livetest' | ForEach-Object {
+    $tests = '--selftest rules', '--selftest idle', '--selftest buying', '--selftest dual'
+    if (-not $CI) { $tests += '--livetest' }
+    $runs = $tests | ForEach-Object {
         $p = Start-Process "$test\GoblinsOnYourWindows.exe" $_ -PassThru; $null = $p.Handle   # keeps the exit code readable
+        if ($CI) { $null = $p.WaitForExit(70000) }
         [pscustomobject]@{ Name = $_; Process = $p }
     }
     $failed = foreach ($r in $runs) {
